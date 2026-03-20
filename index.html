@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Link-Up | Gerador de Orçamento</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root { --azul: #131A6B; --verde: #00D18E; --bg: #F5F7FA; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .container { background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 450px; }
+        .header { text-align: center; margin-bottom: 10px; }
+        .logo-img { width: 180px; margin-bottom: 10px; border-radius: 10px; }
+       
+        #login-area { text-align: center; padding: 20px 0; }
+        input, textarea { width: 100%; padding: 14px; margin: 10px 0; border: 2px solid #E0E0E0; border-radius: 12px; box-sizing: border-box; font-size: 16px; outline: none; font-family: inherit; }
+        textarea { resize: vertical; min-height: 80px; }
+        input:focus, textarea:focus { border-color: var(--verde); }
+       
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; font-weight: bold; font-size: 16px; cursor: pointer; transition: 0.3s; color: white; }
+        .btn-azul { background: var(--azul); }
+        .btn-verde { background: var(--verde); margin-top: 15px; }
+
+        #orcamento-area { display: none; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab { flex: 1; padding: 12px; text-align: center; background: #EEE; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 14px; color: #666; }
+        .tab.active { background: var(--azul); color: white; }
+       
+        .field-group { margin-bottom: 15px; }
+        label { font-size: 11px; font-weight: bold; color: var(--azul); margin-left: 5px; text-transform: uppercase; }
+        .row { display: flex; gap: 8px; margin-bottom: 10px; }
+        .row div { flex: 1; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <img src="URL_DA_SUA_LOGO" alt="Link-Up App" class="logo-img">
+    </div>
+
+    <div id="login-area">
+        <h2 style="color: var(--azul); margin-top:0;">Painel do Prestador</h2>
+        <input type="number" id="senha" placeholder="Digite seu código">
+        <button class="btn btn-azul" onclick="verificarAcesso()">LIBERAR ACESSO</button>
+    </div>
+
+    <div id="orcamento-area">
+        <div class="tabs">
+            <div id="tab-servico" class="tab active" onclick="mudarAba('servico')">🛠 SERVIÇO</div>
+            <div id="tab-produto" class="tab" onclick="mudarAba('produto')">📦 PRODUTO</div>
+        </div>
+
+        <div class="field-group">
+            <label>Seu Nome ou Empresa</label>
+            <input type="text" id="prestador" placeholder="Ex: Japão Piscinas">
+        </div>
+
+        <div class="field-group">
+            <label>Nome do Cliente</label>
+            <input type="text" id="cliente" placeholder="Ex: João Silva">
+        </div>
+
+        <div class="field-group">
+            <label id="label-desc">O que será feito?</label>
+            <textarea id="descricao" placeholder="Descreva os detalhes aqui..."></textarea>
+        </div>
+
+        <div class="row">
+            <div>
+                <label>Data de Início</label>
+                <input type="date" id="data_inicio">
+            </div>
+            <div>
+                <label>Horário</label>
+                <input type="time" id="hora_inicio">
+            </div>
+        </div>
+
+        <div class="field-group">
+            <label>Prazo Estimado</label>
+            <input type="text" id="prazo" placeholder="Ex: 2 dias úteis">
+        </div>
+
+        <div id="area-produto-detalhes" style="display:none;">
+            <label>Quantidade</label>
+            <input type="number" id="qtd" value="1" oninput="calcularTotal()">
+        </div>
+
+        <div class="field-group">
+            <label>Valor Total (R$)</label>
+            <input type="number" id="valor" placeholder="0.00" oninput="calcularTotal()">
+        </div>
+
+        <div class="field-group">
+            <label>Observações</label>
+            <input type="text" id="obs" placeholder="Ex: Pagamento na conclusão">
+        </div>
+
+        <h3 id="display-total" style="color: var(--azul); text-align: center; border-top: 1px solid #eee; padding-top: 15px;">Total: R$ 0,00</h3>
+
+        <button class="btn btn-verde" onclick="gerarPDF()">GERAR PDF PROFISSIONAL</button>
+    </div>
+</div>
+
+<script>
+    let abaAtual = 'servico';
+
+    function verificarAcesso() {
+        if(document.getElementById('senha').value === "1") {
+            document.getElementById('login-area').style.display = 'none';
+            document.getElementById('orcamento-area').style.display = 'block';
+        } else { alert("Código inválido!"); }
+    }
+
+    function mudarAba(tipo) {
+        abaAtual = tipo;
+        document.getElementById('tab-servico').className = tipo === 'servico' ? 'tab active' : 'tab';
+        document.getElementById('tab-produto').className = tipo === 'produto' ? 'tab active' : 'tab';
+        document.getElementById('label-desc').innerText = tipo === 'servico' ? 'O QUE SERÁ FEITO?' : 'NOME DO PRODUTO';
+        document.getElementById('area-produto-detalhes').style.display = tipo === 'produto' ? 'block' : 'none';
+        calcularTotal();
+    }
+
+    function calcularTotal() {
+        let v = parseFloat(document.getElementById('valor').value) || 0;
+        let q = parseFloat(document.getElementById('qtd').value) || 1;
+        let total = abaAtual === 'produto' ? v * q : v;
+        document.getElementById('display-total').innerText = "Total: R$ " + total.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+        return total;
+    }
+
+    function gerarPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const total = calcularTotal();
+        const dataOrc = new Date().toLocaleDateString();
+        const nomeCliente = document.getElementById('cliente').value || "Cliente";
+        const nomePrestador = document.getElementById('prestador').value || "Profissional Link-Up";
+       
+        const dataIni = document.getElementById('data_inicio').value;
+        const horaIni = document.getElementById('hora_inicio').value;
+        const dataFmt = dataIni ? dataIni.split('-').reverse().join('/') : "A combinar";
+        const agendamento = horaIni ? `${dataFmt} às ${horaIni}` : dataFmt;
+
+        // DESIGN PDF
+        doc.setFillColor(19, 26, 107); doc.rect(0, 0, 210, 50, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(22); doc.text("Link-Up App Autônomos", 105, 20, { align: "center" });
+        doc.setFontSize(14); doc.setFont("helvetica", "bold"); doc.text(nomePrestador.toUpperCase(), 105, 32, { align: "center" });
+        doc.setFontSize(10); doc.setFont("helvetica", "normal"); doc.text("Orçamento Profissional - Cruzeiro e Região", 105, 40, { align: "center" });
+
+        doc.setTextColor(0, 0, 0); doc.setFontSize(12);
+        doc.text(`DATA: ${dataOrc}`, 20, 65);
+        doc.setFont("helvetica", "bold"); doc.text(`CLIENTE: ${nomeCliente.toUpperCase()}`, 20, 75);
+
+        doc.setDrawColor(0, 209, 142); doc.line(20, 80, 190, 80);
+
+        doc.setFont("helvetica", "normal"); doc.setFontSize(13);
+        doc.text("DETALHES DO TRABALHO:", 20, 95);
+       
+        doc.setFontSize(11);
+        const descLines = doc.splitTextToSize(document.getElementById('descricao').value, 170);
+        doc.text(descLines, 20, 105);
+
+        let y = 105 + (descLines.length * 7);
+
+        doc.setFont("helvetica", "bold");
+        doc.text(`PREVISÃO DE INÍCIO: ${agendamento}`, 20, y + 10);
+        doc.text(`PRAZO ESTIMADO: ${document.getElementById('prazo').value}`, 20, y + 20);
+       
+        doc.setFont("helvetica", "normal");
+        doc.text(`OBSERVAÇÕES: ${document.getElementById('obs').value}`, 20, y + 30);
+       
+        doc.setDrawColor(19, 26, 107); doc.rect(20, y + 45, 170, 18);
+        doc.setFontSize(16); doc.setFont("helvetica", "bold");
+        doc.text(`VALOR TOTAL: R$ ${total.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`, 105, y + 57, { align: "center" });
+
+        doc.save(`Orcamento_${nomeCliente.replace(/\s/g, '_')}.pdf`);
+    }
+</script>
+</body>
+</html>
+
+ 
